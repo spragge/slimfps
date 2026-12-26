@@ -1,0 +1,61 @@
+# slimfps settings. Save this file and the overlay changes right away.
+# If something here is wrong, slimfps tells you and keeps the last good settings.
+# Delete the file to get the defaults back at the next start.
+
+# Which preset to show: "fps", "row" or "panel".
+preset = "fps"
+
+# How often the numbers change, in milliseconds. 500 = twice a second.
+refresh_ms = 500
+
+# Programs that are not games. If the overlay shows up over an everyday app,
+# add its .exe name here, for example ["paint.exe", "blender.exe"].
+ignore = []
+
+[position]
+# "top-left", "top-right", "bottom-right" or "bottom-left".
+corner = "top-right"
+# Distance from the sides and from the top or bottom.
+offset = [12, 12]
+# "game" = the corner of the game's own window, on whatever monitor it is.
+# 1 = always the main monitor, 2, 3, ... = the others from left to right.
+monitor = "game"
+
+[look]
+font = "Segoe UI"
+size = 18
+text_color = "#FFFFFF"
+label_color = "#B4BECD"
+graph_color = "#76D275"
+# The box behind the text. Without it, the text gets a thin shadow.
+background = true
+background_color = "#000000"
+# In percent. background_opacity is for the box alone, opacity for everything.
+background_opacity = 60
+opacity = 100
+
+[hotkeys]
+# For example "Ctrl+Shift+F9" or "Alt+Home". "" turns a hotkey off.
+# What you change with hotkeys lasts until you quit or save this file.
+show_hide = "Ctrl+Shift+F9"
+next_preset = "Ctrl+Shift+F10"
+next_corner = "Ctrl+Shift+F11"
+
+# What each preset shows, in this order. Choose from:
+#   "fps"            frames per second
+#   "frame_time"     average time per frame
+#   "low_1_percent"  FPS during the slowest 1% of frames
+#   "gpu_use"        "gpu_temp"        "cpu_use"        "ram"
+# graph = true adds a graph of the frame times of the last 5 seconds.
+
+[presets.fps]
+stats = ["fps"]
+graph = false
+
+[presets.row]
+stats = ["fps", "low_1_percent", "gpu_use", "gpu_temp", "cpu_use", "ram"]
+graph = false
+
+[presets.panel]
+stats = ["fps", "frame_time", "low_1_percent", "gpu_use", "gpu_temp", "cpu_use", "ram"]
+graph = true
