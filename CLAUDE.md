@@ -36,6 +36,8 @@ Frame timings need administrator rights or membership in "Performance Log Users"
 | `src/stats.rs` | FPS, frame time, 1% low, graph |
 | `src/gpu.rs`, `src/sensors.rs` | GPU use and temperature; CPU and RAM |
 | `src/config.rs`, `src/config.default.toml` | Settings, error messages, live reload |
+| `src/edit.rs` | Writes settings into `config.toml` and keeps its comments |
+| `src/settings.rs` | The settings window, a separate process (`--settings`) |
 | `src/content.rs`, `src/paint.rs`, `src/overlay.rs` | What to show, how to draw it, the window |
 | `src/tray.rs` | Icon, menu, hotkeys, start with Windows |
 
@@ -52,4 +54,5 @@ Frame timings need administrator rights or membership in "Performance Log Users"
 - GPU readings come from Windows, not NVML: loading NVML added about 16 MB.
 - The watchdog process stays about 2 seconds after slimfps ends. That is on purpose.
 - To update PresentMon, change the file, its name and `PRESENTMON_SHA256` in `src/capture.rs`, and record new test data with `--record`.
+- A new setting needs a place in `config.rs`, `config.default.toml`, `edit.rs` and `settings.rs`.
 - When dependencies change, update `THIRD-PARTY.txt`.

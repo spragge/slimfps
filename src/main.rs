@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use slimfps::capture::{self, Capture};
+use slimfps::settings;
 use slimfps::stats::Snapshot;
 use slimfps::system::{self, SingleInstance};
 use slimfps::tracker::Tracker;
@@ -21,6 +22,7 @@ const USAGE: &str = "\
 Shows the FPS of the game in front. The settings are in config.toml and in the menu of the icon next to the clock.
 
 Options:
+  --settings\topen the settings window
   --config FILE\tuse this file instead of config.toml next to the program
   --process NAME.exe\tfollow only this program
   --log FILE\talso save the numbers to a CSV file
@@ -39,6 +41,7 @@ struct Options {
     record: Option<String>,
     seconds: Option<u64>,
     terminal: bool,
+    settings: bool,
 }
 
 fn main() -> ExitCode {
@@ -75,6 +78,7 @@ fn parse_options(args: &[String]) -> Result<Options, String> {
         match arg.as_str() {
             "--config" => options.config = Some(value()?.into()),
             "--terminal" => options.terminal = true,
+            "--settings" => options.settings = true,
             "--process" => options.process = Some(value()?),
             "--log" => options.log = Some(value()?),
             "--record" => options.record = Some(value()?),
@@ -93,6 +97,9 @@ fn parse_options(args: &[String]) -> Result<Options, String> {
 }
 
 fn run(options: &Options, args: &[String]) -> Result<(), String> {
+    if options.settings {
+        return settings::run(app::config_path(options)?);
+    }
     if !system::can_trace() {
         let question = "Start slimfps as administrator this time?";
         if system::ask(&format!("{}\n\n{question}", system::PERMISSION_HELP)) {

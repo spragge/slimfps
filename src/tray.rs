@@ -43,6 +43,8 @@ pub const HOTKEY_CORNER: usize = 3;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Command {
     ShowHide = 1,
+    Settings,
+    /// As text, to fix a mistake.
     OpenConfig,
     StartWithWindows,
     Quit,
@@ -153,7 +155,7 @@ impl Tray {
                 let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
             }
             add(check(state.overlay_on), ShowHide, "Show overlay");
-            add(MF_STRING, OpenConfig, "Open config");
+            add(MF_STRING, Settings, "Settings...");
             add(
                 check(state.starts_with_windows),
                 StartWithWindows,
@@ -176,7 +178,7 @@ impl Tray {
                 None,
             );
             let _ = DestroyMenu(menu);
-            [ShowHide, OpenConfig, StartWithWindows, Quit]
+            [ShowHide, Settings, OpenConfig, StartWithWindows, Quit]
                 .into_iter()
                 .find(|c| *c as i32 == chosen.0)
         }
@@ -233,7 +235,7 @@ unsafe extern "system" fn window_proc(
 }
 
 /// Three green bars on a dark square. Drawn here, so there is no icon file.
-fn draw_icon() -> Result<HICON> {
+pub fn draw_icon() -> Result<HICON> {
     const SIZE: i32 = 32;
     const DARK: u32 = 0xFF20_242C;
     const GREEN: u32 = 0xFF76_D275;

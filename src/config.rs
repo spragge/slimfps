@@ -7,6 +7,8 @@ use std::time::SystemTime;
 
 use serde::Deserialize;
 
+use crate::edit;
+
 /// Written next to the program at the first start.
 pub const DEFAULT_FILE: &str = include_str!("config.default.toml");
 pub const FILE_NAME: &str = "config.toml";
@@ -39,6 +41,14 @@ impl Preset {
             Self::Panel => Self::Fps,
         }
     }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Fps => "fps",
+            Self::Row => "row",
+            Self::Panel => "panel",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -58,6 +68,15 @@ impl Corner {
             Self::TopRight => Self::BottomRight,
             Self::BottomRight => Self::BottomLeft,
             Self::BottomLeft => Self::TopLeft,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::TopLeft => "top-left",
+            Self::TopRight => "top-right",
+            Self::BottomRight => "bottom-right",
+            Self::BottomLeft => "bottom-left",
         }
     }
 }
@@ -117,6 +136,12 @@ pub struct Color {
     pub r: u8,
     pub g: u8,
     pub b: u8,
+}
+
+impl fmt::Display for Color {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "#{:02X}{:02X}{:02X}", self.r, self.g, self.b)
+    }
 }
 
 impl TryFrom<String> for Color {
@@ -191,6 +216,42 @@ impl TryFrom<String> for Hotkey {
     }
 }
 
+impl Hotkey {
+    /// From keys that were pressed. None if slimfps has no name for the key.
+    pub fn from_keys(modifiers: u32, key: u32) -> Option<Result<Self, String>> {
+        let key = key_name(key)?;
+        let mut text = String::new();
+        for (bit, name) in [(2, "Ctrl+"), (1, "Alt+"), (4, "Shift+"), (8, "Win+")] {
+            if modifiers & bit != 0 {
+                text.push_str(name);
+            }
+        }
+        Some(Self::try_from(text + &key))
+    }
+}
+
+const NAMED_KEYS: [(&str, u32); 8] = [
+    ("Pause", 0x13),
+    ("PageUp", 0x21),
+    ("PageDown", 0x22),
+    ("End", 0x23),
+    ("Home", 0x24),
+    ("Insert", 0x2D),
+    ("Delete", 0x2E),
+    ("ScrollLock", 0x91),
+];
+
+fn key_name(code: u32) -> Option<String> {
+    match code {
+        0x30..=0x39 | 0x41..=0x5A => Some((code as u8 as char).to_string()),
+        0x70..=0x87 => Some(format!("F{}", code - 0x6F)),
+        _ => NAMED_KEYS
+            .iter()
+            .find(|(_, c)| *c == code)
+            .map(|(name, _)| (*name).into()),
+    }
+}
+
 fn key_code(name: &str) -> Option<u32> {
     if let [c] = name.as_bytes() {
         if c.is_ascii_alphanumeric() {
@@ -200,17 +261,10 @@ fn key_code(name: &str) -> Option<u32> {
     if let Some(n) = name.strip_prefix('f').and_then(|n| n.parse::<u32>().ok()) {
         return (1..=24).contains(&n).then_some(0x6F + n);
     }
-    Some(match name {
-        "pause" => 0x13,
-        "pageup" => 0x21,
-        "pagedown" => 0x22,
-        "end" => 0x23,
-        "home" => 0x24,
-        "insert" => 0x2D,
-        "delete" => 0x2E,
-        "scrolllock" => 0x91,
-        _ => return None,
-    })
+    NAMED_KEYS
+        .iter()
+        .find(|(n, _)| n.eq_ignore_ascii_case(name))
+        .map(|(_, code)| *code)
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -240,6 +294,30 @@ pub enum Stat {
     GpuTemp,
     CpuUse,
     Ram,
+}
+
+impl Stat {
+    pub const ALL: [Self; 7] = [
+        Self::Fps,
+        Self::FrameTime,
+        Self::Low,
+        Self::GpuUse,
+        Self::GpuTemp,
+        Self::CpuUse,
+        Self::Ram,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Fps => "fps",
+            Self::FrameTime => "frame_time",
+            Self::Low => "low_1_percent",
+            Self::GpuUse => "gpu_use",
+            Self::GpuTemp => "gpu_temp",
+            Self::CpuUse => "cpu_use",
+            Self::Ram => "ram",
+        }
+    }
 }
 
 impl Default for Config {
@@ -351,7 +429,7 @@ impl Config {
         Ok(config)
     }
 
-    fn check(&self) -> Result<(), String> {
+    pub fn check(&self) -> Result<(), String> {
         fn within<T: PartialOrd + fmt::Display>(
             name: &str,
             value: T,
@@ -394,6 +472,14 @@ impl Config {
             Preset::Panel => &self.presets.panel,
         }
     }
+
+    pub fn content_mut(&mut self, preset: Preset) -> &mut PresetContent {
+        match preset {
+            Preset::Fps => &mut self.presets.fps,
+            Preset::Row => &mut self.presets.row,
+            Preset::Panel => &mut self.presets.panel,
+        }
+    }
 }
 
 /// The file on disk, and when it last changed.
@@ -415,6 +501,20 @@ impl ConfigFile {
         std::fs::write(&self.path, DEFAULT_FILE)
             .map(|()| true)
             .map_err(|e| format!("Can't write {}: {e}", self.path.display()))
+    }
+
+    /// Puts these settings into the file and leaves the rest of it alone.
+    pub fn save(&mut self, config: &Config) -> Result<(), String> {
+        let failed = |e| format!("Can't write {}: {e}", self.path.display());
+        let old = std::fs::read(&self.path).unwrap_or_else(|_| DEFAULT_FILE.into());
+        let new = edit::apply(&String::from_utf8_lossy(&old), config);
+        // Written next to it and then swapped in, so a crash or a full disk
+        // can't leave half a file, and slimfps never reads one.
+        let temporary = self.path.with_extension("toml.new");
+        std::fs::write(&temporary, new).map_err(failed)?;
+        std::fs::rename(&temporary, &self.path).map_err(failed)?;
+        self.seen = stamp(&self.path);
+        Ok(())
     }
 
     /// None if the file has not changed since the last call. Only looks at the
@@ -539,6 +639,22 @@ mod tests {
         for bad in ["Ctrl+", "Ctrl+A+B", "Ctrl+Banana", "Shift+A", "F25", "Ctrl"] {
             assert!(hotkey(bad).is_err(), "{bad} should be refused");
         }
+    }
+
+    #[test]
+    fn pressed_keys_become_hotkeys_that_read_back_the_same() {
+        let h = Hotkey::from_keys(2 | 4, 0x78).unwrap().unwrap();
+        assert_eq!(h.text, "Ctrl+Shift+F9");
+        for key in (0x30..=0x39)
+            .chain(0x41..=0x5A)
+            .chain(0x70..=0x87)
+            .chain([0x24, 0x91])
+        {
+            let h = Hotkey::from_keys(1 | 8, key).unwrap().unwrap();
+            assert_eq!((h.modifiers, h.key), (1 | 8, key), "{}", h.text);
+        }
+        assert!(Hotkey::from_keys(0, 0x41).unwrap().is_err(), "a plain A");
+        assert!(Hotkey::from_keys(2, 0x11).is_none(), "Ctrl alone");
     }
 
     #[test]

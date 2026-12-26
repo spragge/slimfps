@@ -6,6 +6,7 @@
 
 pub mod config;
 pub mod content;
+pub mod edit;
 pub mod parser;
 pub mod stats;
 pub mod tracker;
@@ -22,6 +23,8 @@ pub mod overlay;
 pub mod paint;
 #[cfg(windows)]
 pub mod sensors;
+#[cfg(windows)]
+pub mod settings;
 #[cfg(windows)]
 pub mod system;
 #[cfg(windows)]

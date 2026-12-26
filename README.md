@@ -16,7 +16,7 @@ These pictures show the test program from this repository, not a game.
 2. The first time, slimfps explains the permission it needs (see below).
 3. Start a game. The overlay appears when the game is in front and hides when it isn't.
 
-The icon next to the clock has the menu: show or hide the overlay, open the settings, start with Windows, quit.
+The icon next to the clock has the menu: show or hide the overlay, settings, start with Windows, quit.
 
 | Hotkey | What it does |
 | --- | --- |
@@ -42,11 +42,19 @@ To undo it, run the same command with `Remove-LocalGroupMember`.
 
 ## Settings
 
-Everything is in `config.toml` next to `slimfps.exe`. slimfps creates it at the first start, with an explanation of each setting: stats and their order, corner, offset, monitor, font, size, colors, opacity, background, refresh rate and hotkeys.
+Click the icon next to the clock and choose "Settings...".
 
-Changes apply as soon as you save. If a value is wrong, slimfps tells you which line, and your last good settings stay on.
+![The settings window with a preview at the top](docs/settings.png)
 
-If the overlay appears over a program that isn't a game, add its name to `ignore`.
+The preview shows every change right away. "Save" applies it to the running overlay.
+
+- **What to show:** the list belongs to the preset chosen above it. Move stats with "Up" and "Down".
+- **Hotkeys:** click a field and press the new keys.
+- **Hide over these programs:** add a program here if the overlay appears over something that isn't a game.
+
+### As text
+
+The window saves to `config.toml` next to `slimfps.exe`, and you can also edit that file yourself. It explains each setting, and your own comments stay when the window saves. If a value is wrong, slimfps tells you which line, and your last good settings stay on.
 
 ## Limits
 

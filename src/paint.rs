@@ -416,6 +416,35 @@ fn has_font(write: &IDWriteFactory, name: &str) -> Result<bool> {
     Ok(exists.as_bool())
 }
 
+/// The fonts the overlay can use, in alphabetical order.
+pub fn font_names() -> Vec<String> {
+    let names = || -> Result<Vec<String>> {
+        let mut names = Vec::new();
+        // SAFETY: valid output pointers, and the buffer fits name and zero.
+        unsafe {
+            let write: IDWriteFactory = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?;
+            let mut fonts = None;
+            write.GetSystemFontCollection(&mut fonts, false)?;
+            let Some(fonts) = fonts else {
+                return Ok(names);
+            };
+            for i in 0..fonts.GetFontFamilyCount() {
+                let all = fonts.GetFontFamily(i)?.GetFamilyNames()?;
+                let (mut index, mut exists) = (0, BOOL(0));
+                all.FindLocaleName(w!("en-us"), &mut index, &mut exists)?;
+                let index = if exists.as_bool() { index } else { 0 };
+                let mut text = vec![0u16; all.GetStringLength(index)? as usize + 1];
+                all.GetString(index, &mut text)?;
+                text.pop();
+                names.push(String::from_utf16_lossy(&text));
+            }
+        }
+        names.sort_by_key(|n| n.to_lowercase());
+        Ok(names)
+    };
+    names().unwrap_or_default()
+}
+
 fn text_format(
     write: &IDWriteFactory,
     look: &Look,
@@ -491,6 +520,20 @@ mod tests {
         };
         let size = painter.draw(&only, 96).unwrap();
         assert!(size.cx > 100 && brightest(&painter, size) > 50);
+    }
+
+    #[test]
+    fn every_listed_font_can_be_used() {
+        let names = font_names();
+        assert!(names.iter().any(|n| n == "Segoe UI"));
+        let mut painter = Painter::new(&Look::default()).unwrap();
+        for font in names {
+            let look = Look {
+                font,
+                ..Look::default()
+            };
+            painter.set_look(&look).unwrap();
+        }
     }
 
     #[test]

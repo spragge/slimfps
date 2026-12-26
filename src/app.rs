@@ -1,6 +1,6 @@
 //! The running overlay: config, tray icon, hotkeys and the message loop.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use slimfps::config::{Config, ConfigFile, Corner, Monitor, Preset, Stat, FILE_NAME};
@@ -46,11 +46,7 @@ struct App {
 }
 
 pub fn run(options: &Options) -> Result<(), String> {
-    let path = match &options.config {
-        Some(path) => path.clone(),
-        None => default_config_path()?,
-    };
-    let mut app = App::new(path, options)?;
+    let mut app = App::new(config_path(options)?, options)?;
 
     // SAFETY: a timer without a window; its messages arrive in the loop below.
     if unsafe { SetTimer(None, 0, FOLLOW.as_millis() as u32, None) } == 0 {
@@ -86,9 +82,24 @@ pub fn run(options: &Options) -> Result<(), String> {
     Ok(())
 }
 
-fn default_config_path() -> Result<PathBuf, String> {
+pub fn config_path(options: &Options) -> Result<PathBuf, String> {
+    if let Some(path) = &options.config {
+        return Ok(path.clone());
+    }
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     Ok(exe.with_file_name(FILE_NAME))
+}
+
+/// In a process of its own, so its memory is gone when it is closed.
+fn open_settings(config: &Path) -> Result<(), String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    std::process::Command::new(exe)
+        .arg("--settings")
+        .arg("--config")
+        .arg(config)
+        .spawn()
+        .map(drop)
+        .map_err(|e| e.to_string())
 }
 
 impl App {
@@ -313,6 +324,11 @@ impl App {
         let start = !state.starts_with_windows;
         match self.tray.menu(&state) {
             Some(Command::ShowHide) => self.on = !self.on,
+            Some(Command::Settings) => {
+                if let Err(e) = open_settings(&self.file.path) {
+                    self.tray.notify("Can't open the settings", &e, true);
+                }
+            }
             Some(Command::OpenConfig) => {
                 if let Err(e) = system::open_in_notepad(&self.file.path) {
                     self.tray.notify("Can't open the config", &e, true);
