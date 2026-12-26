@@ -179,7 +179,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
 
             count += 1;
-            let step = if !spike.is_zero() && count % 100 == 0 {
+            let step = if !spike.is_zero() && count.is_multiple_of(100) {
                 spike
             } else {
                 normal
